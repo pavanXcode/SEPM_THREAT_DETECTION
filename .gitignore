@@ -8,6 +8,8 @@ venv/
 data/
 mlruns/
 mlartifacts/
+mlflow.db*
+models/
 *.egg-info/
 dist/
 build/

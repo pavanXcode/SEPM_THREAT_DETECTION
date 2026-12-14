@@ -1,7 +1,6 @@
 detector: rules
 autoencoder_threshold: 0.5
 alert_risk_threshold: 0.35
-
 rules:
   distinct_ports_recon: 15.0
   failed_logins_brute_force: 10.0
@@ -11,38 +10,36 @@ rules:
   min_beacon_flows: 5.0
   new_admin_login: 1.0
   flow_count_ddos: 80.0
-
 fusion:
-  w1: 0.35
-  w2: 0.40
-  w3: 0.25
-
+  w1: 0.2
+  w2: 0.5
+  w3: 0.3
 stage_transitions:
   recon:
     brute_force: 0.62
     lateral_movement: 0.18
-    none: 0.20
+    none: 0.2
   brute_force:
     login: 0.65
     lateral_movement: 0.15
-    none: 0.20
+    none: 0.2
   login:
-    lateral_movement: 0.70
+    lateral_movement: 0.7
     exfiltration: 0.15
     none: 0.15
   lateral_movement:
     exfiltration: 0.65
-    mass_file_access: 0.20
+    mass_file_access: 0.2
     none: 0.15
   exfiltration:
-    none: 0.90
-    exfiltration: 0.10
+    none: 0.9
+    exfiltration: 0.1
   phishing_click:
     beacon: 0.75
-    lateral_movement: 0.10
+    lateral_movement: 0.1
     none: 0.15
   beacon:
-    lateral_movement: 0.70
+    lateral_movement: 0.7
     mass_file_access: 0.15
     none: 0.15
   mass_file_access:
@@ -55,8 +52,8 @@ stage_transitions:
     none: 0.85
     slow_upload: 0.15
   probe:
-    flood: 0.80
-    none: 0.20
+    flood: 0.8
+    none: 0.2
   flood:
-    none: 0.90
-    flood: 0.10
+    none: 0.9
+    flood: 0.1
