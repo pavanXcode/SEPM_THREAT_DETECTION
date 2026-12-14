@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Sentinel Range — Automated Evaluation Report</title>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; margin: 32px auto; max-width: 1020px; color: #0f172a; line-height: 1.5; }
+    h1, h2 { color: #0f172a; border-bottom: 1px solid #e2e8f0; padding-bottom: 6px; }
+    .meta { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px 16px; margin-bottom: 20px; font-size: 13px; }
+    table { width: 100%; border-collapse: collapse; margin: 12px 0 24px 0; font-size: 13px; }
+    th, td { border: 1px solid #cbd5e1; padding: 8px 10px; text-align: left; }
+    th { background: #f1f5f9; }
+    .chart { margin: 16px 0; text-align: center; }
+    .chart img { max-width: 100%; border: 1px solid #e2e8f0; border-radius: 8px; }
+    .disclaimer { background: #fffbeb; border-left: 4px solid #f59e0b; padding: 10px 14px; font-size: 13px; margin-top: 24px; }
+  </style>
+</head>
+<body>
+  <h1>Sentinel Range — Evaluation Report</h1>
+  <div class="meta">
+    <strong>Git Commit:</strong> <code>{{ git_commit }}</code> &nbsp;|&nbsp;
+    <strong>Test Seeds:</strong> {{ results.n_test_seeds }} held-out seeds &nbsp;|&nbsp;
+    <strong>Config Hash:</strong> <code>{{ config_hash }}</code>
+  </div>
+
+  <h2>Experiment 1: Window Features vs Per-Flow Baseline (Ablation)</h2>
+  <table>
+    <tr><th>Model</th><th>F1 (Mean ± 95% CI)</th><th>Precision (Mean ± 95% CI)</th><th>Recall (Mean ± 95% CI)</th></tr>
+    <tr>
+      <td>Window Isolation Forest</td>
+      <td>{{ "%.3f"|format(exp1.window_if.f1.mean) }} ± {{ "%.3f"|format(exp1.window_if.f1.ci95) }}</td>
+      <td>{{ "%.3f"|format(exp1.window_if.precision.mean) }} ± {{ "%.3f"|format(exp1.window_if.precision.ci95) }}</td>
+      <td>{{ "%.3f"|format(exp1.window_if.recall.mean) }} ± {{ "%.3f"|format(exp1.window_if.recall.ci95) }}</td>
+    </tr>
+    <tr>
+      <td>Per-Flow Isolation Forest</td>
+      <td>{{ "%.3f"|format(exp1.flow_if.f1.mean) }} ± {{ "%.3f"|format(exp1.flow_if.f1.ci95) }}</td>
+      <td>{{ "%.3f"|format(exp1.flow_if.precision.mean) }} ± {{ "%.3f"|format(exp1.flow_if.precision.ci95) }}</td>
+      <td>{{ "%.3f"|format(exp1.flow_if.recall.mean) }} ± {{ "%.3f"|format(exp1.flow_if.recall.ci95) }}</td>
+    </tr>
+  </table>
+
+  <h2>Experiment 2: No-Response vs Rule-Based vs ML-Driven Response</h2>
+  <table>
+    <tr><th>Mode</th><th>Exfiltrated Bytes (Mean ± 95% CI)</th><th>TTD (s)</th><th>TTR (s)</th><th>Benign Suppressed</th></tr>
+    {% for mode, row in exp2.items() %}
+    <tr>
+      <td>{{ mode }}</td>
+      <td>{{ "%.0f"|format(row.exfiltrated_bytes.mean) }} ± {{ "%.0f"|format(row.exfiltrated_bytes.ci95) }}</td>
+      <td>{{ "%.1f"|format(row.ttd_s.mean) }}</td>
+      <td>{{ "%.1f"|format(row.ttr_s.mean) }}</td>
+      <td>{{ "%.1f"|format(row.benign_suppressed.mean) }}</td>
+    </tr>
+    {% endfor %}
+  </table>
+  <div class="chart">
+    <img src="data:image/png;base64,{{ chart_exp2_b64 }}" alt="Response Comparison Chart" />
+  </div>
+
+  <h2>Experiment 3: Evasion &amp; Difficulty Levels</h2>
+  <table>
+    <tr><th>Difficulty</th><th>F1 (Mean ± 95% CI)</th><th>Recall (Mean ± 95% CI)</th></tr>
+    {% for diff, row in exp3.items() %}
+    <tr>
+      <td>{{ diff }}</td>
+      <td>{{ "%.3f"|format(row.f1.mean) }} ± {{ "%.3f"|format(row.f1.ci95) }}</td>
+      <td>{{ "%.3f"|format(row.recall.mean) }} ± {{ "%.3f"|format(row.recall.ci95) }}</td>
+    </tr>
+    {% endfor %}
+  </table>
+
+  <h2>Experiment 4: Concept Drift &amp; Auto-Retrain Recovery</h2>
+  <table>
+    <tr><th>Phase</th><th>F1</th><th>Precision</th><th>Recall</th></tr>
+    <tr>
+      <td>Before Retrain (Shifted Traffic)</td>
+      <td>{{ "%.3f"|format(exp4.before_retrain.f1) }}</td>
+      <td>{{ "%.3f"|format(exp4.before_retrain.precision) }}</td>
+      <td>{{ "%.3f"|format(exp4.before_retrain.recall) }}</td>
+    </tr>
+    <tr>
+      <td>After Retrain</td>
+      <td>{{ "%.3f"|format(exp4.after_retrain.f1) }}</td>
+      <td>{{ "%.3f"|format(exp4.after_retrain.precision) }}</td>
+      <td>{{ "%.3f"|format(exp4.after_retrain.recall) }}</td>
+    </tr>
+  </table>
+
+  <h2>Experiment 5: Guardrails Under 200 Injected False Positives</h2>
+  <table>
+    <tr><th>Injected Alerts</th><th>Hosts Isolated</th><th>Max Allowed Isolated</th><th>Auth Server Reachable</th></tr>
+    <tr>
+      <td>{{ exp5.injected_false_alerts }}</td>
+      <td>{{ exp5.hosts_isolated }}</td>
+      <td>{{ exp5.max_allowed_isolated }}</td>
+      <td>{{ exp5.auth_server_reachable }}</td>
+    </tr>
+  </table>
+
+  <div class="disclaimer">
+    <strong>Limitations:</strong> All telemetry, attack campaigns, and containment actions in Sentinel Range are synthetically simulated. Results demonstrate closed-loop behavior in simulation and are not proven on production enterprise networks without real-telemetry validation and human oversight.
+  </div>
+</body>
+</html>
