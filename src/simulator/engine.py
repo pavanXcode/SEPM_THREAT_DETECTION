@@ -12,10 +12,11 @@ from typing import Any
 import numpy as np
 
 from src.core.bus import EventBus
-from src.core.config import compute_config_hash
+from src.core.config import CampaignsConfig, compute_config_hash, load_validated_config
 from src.core.events import Auth, Dns, Flow, Label
 from src.core.state import NetworkState
 from src.simulator.benign import BenignTrafficGenerator
+from src.simulator.campaigns import CampaignScheduler
 from src.simulator.topology import NetworkTopology
 from src.simulator.writers import write_run_artifacts
 
@@ -125,12 +126,32 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Run Sentinel Range batch simulation.")
     parser.add_argument("--seed", type=int, default=7)
     parser.add_argument("--duration", type=int, default=86400)
+    parser.add_argument("--difficulty", type=str, default="medium")
+    parser.add_argument("--campaigns", nargs="*", default=["credential_theft", "ransomware"])
     parser.add_argument("--config-dir", type=Path, default=Path("configs"))
     parser.add_argument("--out-dir", type=Path, default=None)
     args = parser.parse_args()
 
     topo = NetworkTopology.from_yaml(args.config_dir / "topology.yaml")
-    engine = SimulatorEngine(topology=topo, seed=args.seed, duration_s=args.duration)
+    camp_cfg = load_validated_config(args.config_dir / "campaigns.yaml", CampaignsConfig)
+    camp_rng = np.random.default_rng(args.seed + 1000)
+    scheduler = CampaignScheduler(
+        config=camp_cfg,
+        topology=topo,
+        campaign_types=args.campaigns,
+        difficulty=args.difficulty,
+        rng=camp_rng,
+        start_ts=0,
+        duration_s=args.duration,
+    )
+    noise_mult = camp_cfg.difficulties[args.difficulty].noise
+    engine = SimulatorEngine(
+        topology=topo,
+        seed=args.seed,
+        duration_s=args.duration,
+        noise_multiplier=noise_mult,
+        campaign_scheduler=scheduler,
+    )
     flows, auths, dns_events, labels = engine.run_batch()
     out_dir = args.out_dir or Path("data") / "runs" / f"seed_{args.seed}"
     write_run_artifacts(
@@ -142,6 +163,8 @@ def main() -> None:
         metadata={
             "seed": args.seed,
             "duration_s": args.duration,
+            "difficulty": args.difficulty,
+            "campaigns": args.campaigns,
             "config_hash": compute_config_hash(args.config_dir),
             "flow_count": len(flows),
             "auth_count": len(auths),
@@ -149,7 +172,7 @@ def main() -> None:
             "label_count": len(labels),
         },
     )
-    print(f"Wrote {len(flows)} flows to {out_dir}")
+    print(f"Wrote {len(flows)} flows and {len(labels)} labels to {out_dir}")
 
 
 if __name__ == "__main__":

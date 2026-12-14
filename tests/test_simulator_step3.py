@@ -7,6 +7,7 @@ import time
 from pathlib import Path
 
 import pandas as pd
+
 from src.simulator.engine import SimulatorEngine
 from src.simulator.topology import NetworkTopology
 from src.simulator.writers import write_run_artifacts

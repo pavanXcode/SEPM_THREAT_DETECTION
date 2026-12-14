@@ -1,0 +1,50 @@
+difficulties:
+  easy:
+    speed: 1.5
+    noise: 0.8
+    overlap: false
+    evasion: false
+  medium:
+    speed: 1.0
+    noise: 1.0
+    overlap: false
+    evasion: false
+  hard:
+    speed: 0.5
+    noise: 1.6
+    overlap: true
+    evasion: true
+
+campaigns:
+  credential_theft:
+    stages:
+      - name: recon
+        min_duration_s: 60
+        max_duration_s: 120
+      - name: brute_force
+        min_duration_s: 60
+        max_duration_s: 120
+      - name: login
+        min_duration_s: 15
+        max_duration_s: 30
+      - name: lateral_movement
+        min_duration_s: 60
+        max_duration_s: 120
+      - name: exfiltration
+        min_duration_s: 90
+        max_duration_s: 180
+
+  ransomware:
+    stages:
+      - name: phishing_click
+        min_duration_s: 15
+        max_duration_s: 30
+      - name: beacon
+        min_duration_s: 90
+        max_duration_s: 150
+      - name: lateral_movement
+        min_duration_s: 60
+        max_duration_s: 120
+      - name: mass_file_access
+        min_duration_s: 90
+        max_duration_s: 150

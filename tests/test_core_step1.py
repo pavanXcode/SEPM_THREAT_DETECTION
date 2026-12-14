@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pytest
 from pydantic import ValidationError
+
 from src.core.bus import EventBus
 from src.core.config import (
     ConfigValidationError,
