@@ -1,0 +1,96 @@
+zones:
+  - name: user_lan
+    role: workstation
+    count: 40
+    criticality: 0.2
+    prefix: ws
+  - name: server_web
+    role: web
+    count: 1
+    criticality: 0.7
+    prefix: web
+  - name: server_db
+    role: db
+    count: 1
+    criticality: 1.0
+    prefix: db
+  - name: server_file
+    role: file
+    count: 1
+    criticality: 0.7
+    prefix: file
+  - name: server_mail
+    role: mail
+    count: 1
+    criticality: 0.6
+    prefix: mail
+  - name: server_auth
+    role: auth
+    count: 1
+    criticality: 0.9
+    prefix: auth
+  - name: dmz
+    role: dmz
+    count: 2
+    criticality: 0.6
+    prefix: dmz
+  - name: admin_subnet
+    role: admin
+    count: 3
+    criticality: 0.8
+    prefix: admin
+  - name: external
+    role: external
+    count: 4
+    criticality: 0.1
+    prefix: ext
+
+allowed_connections:
+  - from_zone: user_lan
+    to_zone: server_web
+    ports: [80, 443]
+  - from_zone: user_lan
+    to_zone: server_file
+    ports: [445]
+  - from_zone: user_lan
+    to_zone: server_mail
+    ports: [25, 587, 993]
+  - from_zone: user_lan
+    to_zone: server_auth
+    ports: [88, 389, 636]
+  - from_zone: user_lan
+    to_zone: external
+    ports: [53, 80, 443]
+  - from_zone: server_web
+    to_zone: server_db
+    ports: [5432]
+  - from_zone: server_web
+    to_zone: server_auth
+    ports: [88, 389, 636]
+  - from_zone: dmz
+    to_zone: server_web
+    ports: [80, 443]
+  - from_zone: external
+    to_zone: dmz
+    ports: [80, 443]
+  - from_zone: admin_subnet
+    to_zone: server_web
+    ports: [22, 443]
+  - from_zone: admin_subnet
+    to_zone: server_file
+    ports: [22, 445]
+  - from_zone: admin_subnet
+    to_zone: server_mail
+    ports: [22, 587]
+  - from_zone: admin_subnet
+    to_zone: server_auth
+    ports: [22, 389, 636]
+  - from_zone: server_file
+    to_zone: external
+    ports: [443]
+  - from_zone: server_mail
+    to_zone: external
+    ports: [25, 587]
+
+allowlist_hosts:
+  - auth-01
