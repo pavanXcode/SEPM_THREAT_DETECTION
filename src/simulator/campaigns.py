@@ -320,6 +320,140 @@ def _emit_mass_file_access(
     return [flow], [], []
 
 
+def _emit_normal_access(
+    ts: int,
+    rng: np.random.Generator,
+    state: NetworkState,
+    camp: CampaignInstance,
+) -> tuple[list[Flow], list[Auth], list[Dns]]:
+    if state.is_blocked(camp.attacker_host, "file-01", ts) or ts % 6 != 0:
+        return [], [], []
+    flow = Flow.model_construct(
+        ts=ts,
+        src=camp.attacker_host,
+        dst="file-01",
+        dst_port=445,
+        proto="TCP",
+        bytes_out=1024,
+        bytes_in=12_000,
+        packets=12,
+        duration=0.4,
+        flags="PA",
+    )
+    return [flow], [], []
+
+
+def _emit_staging(
+    ts: int,
+    rng: np.random.Generator,
+    state: NetworkState,
+    camp: CampaignInstance,
+) -> tuple[list[Flow], list[Auth], list[Dns]]:
+    if state.is_blocked(camp.attacker_host, "file-01", ts) or ts % 2 != 0:
+        return [], [], []
+    flow = Flow.model_construct(
+        ts=ts,
+        src=camp.attacker_host,
+        dst="file-01",
+        dst_port=445,
+        proto="TCP",
+        bytes_out=1536,
+        bytes_in=int(rng.integers(45_000, 95_000)),
+        packets=65,
+        duration=0.7,
+        flags="PA",
+    )
+    return [flow], [], []
+
+
+def _emit_slow_upload(
+    ts: int,
+    rng: np.random.Generator,
+    state: NetworkState,
+    camp: CampaignInstance,
+) -> tuple[list[Flow], list[Auth], list[Dns]]:
+    dst = camp.external_host
+    if state.is_blocked(camp.attacker_host, dst, ts) or state.is_isolated(camp.attacker_host, ts):
+        return [], [], []
+    if state.is_rate_limited(camp.attacker_host, ts) and rng.random() < 0.75:
+        return [], [], []
+    if ts % 2 != 0:
+        return [], [], []
+    bytes_out = int(rng.integers(32_000, 68_000)) if not camp.evasion else int(
+        rng.integers(14_000, 26_000)
+    )
+    if state.is_upload_throttled(camp.attacker_host, ts):
+        bytes_out = max(512, bytes_out // 10)
+    camp.exfiltrated_bytes += bytes_out
+    flow = Flow.model_construct(
+        ts=ts,
+        src=camp.attacker_host,
+        dst=dst,
+        dst_port=443,
+        proto="TCP",
+        bytes_out=bytes_out,
+        bytes_in=512,
+        packets=max(10, bytes_out // 1200),
+        duration=1.2,
+        flags="PA",
+    )
+    return [flow], [], []
+
+
+def _emit_probe(
+    ts: int,
+    rng: np.random.Generator,
+    state: NetworkState,
+    camp: CampaignInstance,
+) -> tuple[list[Flow], list[Auth], list[Dns]]:
+    dst = "dmz-01"
+    if state.is_blocked(camp.attacker_host, dst, ts) or ts % 2 != 0:
+        return [], [], []
+    flow = Flow.model_construct(
+        ts=ts,
+        src=camp.attacker_host,
+        dst=dst,
+        dst_port=int(rng.choice([80, 443, 8080, 8443])),
+        proto="TCP",
+        bytes_out=128,
+        bytes_in=128,
+        packets=2,
+        duration=0.04,
+        flags="S",
+    )
+    return [flow], [], []
+
+
+def _emit_flood(
+    ts: int,
+    rng: np.random.Generator,
+    state: NetworkState,
+    camp: CampaignInstance,
+) -> tuple[list[Flow], list[Auth], list[Dns]]:
+    dst = "dmz-01"
+    if state.is_blocked(camp.attacker_host, dst, ts) or state.is_isolated(camp.attacker_host, ts):
+        return [], [], []
+    n_burst = max(2, int(round(6 * camp.speed)))
+    if state.is_rate_limited(camp.attacker_host, ts):
+        n_burst = 1
+    flows = [
+        Flow.model_construct(
+            ts=ts,
+            src=camp.attacker_host,
+            dst=dst,
+            dst_port=443,
+            proto="TCP",
+            bytes_out=1024,
+            bytes_in=256,
+            packets=8,
+            duration=0.05,
+            flags="S",
+        )
+        for _ in range(n_burst)
+    ]
+    return flows, [], []
+
+
 STAGE_EMITTERS = {
     "recon": _emit_recon,
     "brute_force": _emit_brute_force,
@@ -329,6 +463,11 @@ STAGE_EMITTERS = {
     "phishing_click": _emit_phishing_click,
     "beacon": _emit_beacon,
     "mass_file_access": _emit_mass_file_access,
+    "normal_access": _emit_normal_access,
+    "staging": _emit_staging,
+    "slow_upload": _emit_slow_upload,
+    "probe": _emit_probe,
+    "flood": _emit_flood,
 }
 
 
@@ -389,7 +528,12 @@ class CampaignScheduler:
             if ctype not in self.config.campaigns:
                 raise ValueError(f"Unknown campaign type: {ctype}")
             spec = self.config.campaigns[ctype]
-            attacker = workstations[int(rng.integers(0, len(workstations)))]
+            if ctype == "ddos":
+                attacker = externals[0]
+                victim = "dmz-01"
+            else:
+                attacker = workstations[int(rng.integers(0, len(workstations)))]
+                victim = "db-01" if ctype == "credential_theft" else "file-01"
             ext_host = externals[min(idx + 1, len(externals) - 1)]
             target_user = f"user-{int(rng.integers(1, 41)):02d}"
 
@@ -419,7 +563,7 @@ class CampaignScheduler:
                     campaign_id=f"{ctype}-{idx + 1}",
                     campaign_type=ctype,
                     attacker_host=attacker,
-                    victim_host="db-01" if ctype == "credential_theft" else "file-01",
+                    victim_host=victim,
                     target_user=target_user,
                     external_host=ext_host,
                     stages=stages,

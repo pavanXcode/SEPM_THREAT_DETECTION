@@ -10,8 +10,8 @@ difficulties:
     overlap: false
     evasion: false
   hard:
-    speed: 0.5
-    noise: 1.6
+    speed: 0.6
+    noise: 1.5
     overlap: true
     evasion: true
 
@@ -48,3 +48,24 @@ campaigns:
       - name: mass_file_access
         min_duration_s: 90
         max_duration_s: 150
+
+  insider_exfiltration:
+    stages:
+      - name: normal_access
+        min_duration_s: 45
+        max_duration_s: 90
+      - name: staging
+        min_duration_s: 60
+        max_duration_s: 120
+      - name: slow_upload
+        min_duration_s: 90
+        max_duration_s: 160
+
+  ddos:
+    stages:
+      - name: probe
+        min_duration_s: 30
+        max_duration_s: 60
+      - name: flood
+        min_duration_s: 60
+        max_duration_s: 120
