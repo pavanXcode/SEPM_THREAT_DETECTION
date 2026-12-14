@@ -1,0 +1,12 @@
+services:
+  sentinel-range:
+    build: .
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./configs:/app/configs:ro
+      - ./data:/app/data
+      - ./models:/app/models
+    environment:
+      - PYTHONUNBUFFERED=1
+    command: ["python", "-m", "src.server.app", "--host", "0.0.0.0", "--port", "8000", "--demo", "--seed", "7", "--speedup", "30"]

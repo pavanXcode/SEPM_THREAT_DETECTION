@@ -22,3 +22,5 @@ jobs:
         run: ruff check .
       - name: Run unit tests
         run: pytest
+      - name: CI 1-hour smoke test
+        run: python -m src.pipeline.run --stage ci_smoke
