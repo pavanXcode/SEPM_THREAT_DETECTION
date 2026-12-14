@@ -2,9 +2,179 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <title>Sentinel Range</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sentinel Range — Predictive Cyber Range &amp; Automated Response</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+  <script src="https://unpkg.com/cytoscape@3.29.2/dist/cytoscape.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
 </head>
 <body>
-  <h1>Sentinel Range Live Server</h1>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-dot"></div>
+      <div>
+        <h1>Sentinel Range</h1>
+        <div class="subtitle">Synthetic Network Environment · Predictive Threat Analysis &amp; Guardrail Response</div>
+      </div>
+    </div>
+    <div class="status-pill">
+      <span id="run-status">IDLE</span>
+      <span>|</span>
+      <span>t = <strong id="sim-clock">0</strong>s</span>
+      <span>|</span>
+      <span>WS: <strong id="ws-status">connecting</strong></span>
+    </div>
+  </header>
+
+  <section class="controls-bar" id="controls-panel">
+    <button class="btn btn-primary" id="btn-start">▶ Start Run</button>
+    <button class="btn" id="btn-pause">⏸ Pause</button>
+    <button class="btn" id="btn-resume">⏵ Resume</button>
+
+    <div class="ctrl-group">
+      <label for="inp-seed">Seed</label>
+      <input type="number" id="inp-seed" value="7" min="1" max="99999" style="width: 68px;" />
+    </div>
+
+    <div class="ctrl-group">
+      <label for="sel-difficulty">Difficulty</label>
+      <select id="sel-difficulty">
+        <option value="easy">Easy</option>
+        <option value="medium" selected>Medium</option>
+        <option value="hard">Hard</option>
+      </select>
+    </div>
+
+    <div class="ctrl-group">
+      <label for="sel-detector">Detector</label>
+      <select id="sel-detector">
+        <option value="rules" selected>Rules</option>
+        <option value="ml">ML (AE+XGB+LSTM)</option>
+        <option value="ensemble">Ensemble</option>
+      </select>
+    </div>
+
+    <div class="ctrl-group">
+      <label for="rng-speed">Speed <span id="lbl-speed">30x</span></label>
+      <input type="range" id="rng-speed" min="1" max="120" value="30" />
+    </div>
+
+    <div class="ctrl-group campaign-checks" id="campaign-picker">
+      <label>Campaigns</label>
+      <label><input type="checkbox" class="camp-cb" value="credential_theft" checked /> Credential Theft</label>
+      <label><input type="checkbox" class="camp-cb" value="ransomware" /> Ransomware</label>
+    </div>
+
+    <div class="ctrl-group">
+      <label><input type="checkbox" id="chk-response" checked /> Response ON</label>
+    </div>
+
+    <div class="ctrl-group">
+      <label><input type="checkbox" id="chk-gt" /> Ground Truth</label>
+    </div>
+
+    <button class="btn btn-compare" id="btn-compare">⚖ Compare OFF vs ON</button>
+  </section>
+
+  <section class="kpi-strip" id="metrics-panel">
+    <div class="kpi-card">
+      <div class="kpi-label">Time to Detect</div>
+      <div class="kpi-value" id="kpi-ttd">—</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Time to Respond</div>
+      <div class="kpi-value" id="kpi-ttr">—</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Exfiltrated Bytes</div>
+      <div class="kpi-value" id="kpi-exfil">0 B</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Hosts Isolated</div>
+      <div class="kpi-value" id="kpi-isolated">0</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Alerts / Actions</div>
+      <div class="kpi-value" id="kpi-counts">0 / 0</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Business Disruption</div>
+      <div class="kpi-value" id="kpi-disruption">0.00 min</div>
+    </div>
+  </section>
+
+  <main class="main-grid">
+    <div class="stack-col">
+      <section class="card" id="network-map-panel">
+        <div class="card-header">
+          <h2>Enterprise Network Map (48+ Hosts)</h2>
+          <span class="card-meta" id="map-summary">Click any host to inspect predictions</span>
+        </div>
+        <div id="cy"></div>
+        <div class="legend">
+          <span><i class="dot" style="background:#22c55e"></i> Benign</span>
+          <span><i class="dot" style="background:#eab308"></i> Recon / Low Risk</span>
+          <span><i class="dot" style="background:#f97316"></i> Brute Force / Med</span>
+          <span><i class="dot" style="background:#ef4444"></i> Exfil / High</span>
+          <span>⬜ Dashed Grey = Isolated</span>
+          <span>🔒 = Locked / Rate-Limited</span>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-header">
+          <h2>Live Telemetry &amp; Exfiltration Timeline</h2>
+          <span class="card-meta">Flows/sec &amp; cumulative exfiltration (KB)</span>
+        </div>
+        <div class="chart-wrap">
+          <canvas id="traffic-chart"></canvas>
+        </div>
+      </section>
+    </div>
+
+    <div class="stack-col">
+      <section class="card" id="prediction-panel">
+        <div class="card-header">
+          <h2>Next-Stage Prediction: <span id="pred-host">No host selected</span></h2>
+          <span class="card-meta" id="pred-risk">Risk: 0.00</span>
+        </div>
+        <div class="pred-body">
+          <div id="pred-bars">
+            <div class="card-meta">Waiting for alerts or click a host on the map...</div>
+          </div>
+          <div id="gt-overlay-box" class="gt-box hidden">
+            <strong>Ground Truth Stage (Eval Only):</strong>
+            <span id="gt-stage-text">none</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="card" id="alert-feed-panel">
+        <div class="card-header">
+          <h2>Alert Feed (Plain-Language Reasons)</h2>
+          <span class="card-meta">Newest on top</span>
+        </div>
+        <div class="scroll-list" id="alert-feed"></div>
+      </section>
+
+      <section class="card" id="response-timeline-panel">
+        <div class="card-header">
+          <h2>Automated Response Timeline</h2>
+          <span class="card-meta">Playbooks + Guardrails</span>
+        </div>
+        <div class="scroll-list" id="response-timeline"></div>
+      </section>
+    </div>
+  </main>
+
+  <section class="compare-panel hidden" id="compare-panel">
+    <div class="card-header" style="background:transparent;border:none;padding:0 0 8px 0;">
+      <h2>Side-by-Side Comparison: Same Seed (Response OFF vs Response ON)</h2>
+      <button class="btn" id="btn-close-compare">✕ Close</button>
+    </div>
+    <div id="compare-content">Running comparison...</div>
+  </section>
+
+  <script src="/static/app.js"></script>
 </body>
 </html>
