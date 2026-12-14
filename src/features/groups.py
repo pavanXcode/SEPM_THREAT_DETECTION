@@ -135,7 +135,7 @@ def auth_features(auths: list[Auth], host_role: str) -> dict[str, float]:
             if seen_fail:
                 succ_after_fail = 1.0
             if host_role == "workstation" and (
-                a.dst.startswith("admin") or a.dst in ("web-01", "file-01")
+                a.dst.startswith("admin") or a.dst == "web-01" or a.dst.startswith("ws-")
             ):
                 new_admin = 1.0
 
