@@ -21,7 +21,8 @@ from pydantic import BaseModel, Field
 from src.core.bus import EventBus
 from src.core.events import Action, Alert
 from src.core.state import NetworkState
-from src.detect.rules import BaseDetector, RulesDetector
+from src.detect.ml_detector import build_detector
+from src.detect.rules import BaseDetector
 from src.features.windows import StreamingWindowBuilder
 from src.response.engine import ResponseEngine
 from src.server.hub import WebSocketHub, summarize_tick_flows
@@ -85,8 +86,7 @@ class LiveSimulationManager:
 
     def _build_detector(self, name: str, bus: EventBus) -> BaseDetector:
         self.active_detector_name = name
-        # MLDetector and EnsembleDetector will be plugged in at Step 12
-        return RulesDetector.from_yaml(self.config_dir / "thresholds.yaml", self.topology, bus)
+        return build_detector(name, self.config_dir, self.topology, bus=bus)
 
     def current_metrics(self) -> dict[str, Any]:
         ttd = (
