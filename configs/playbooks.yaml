@@ -1,0 +1,76 @@
+guardrails:
+  allowlist_hosts:
+    - auth-01
+  max_actions_per_minute: 12
+  max_isolated_share: 0.15
+  approval_mode_for_critical: false
+
+playbooks:
+  - name: high_risk_critical_server
+    priority: 100
+    min_risk: 0.75
+    max_risk: 1.0
+    min_criticality: 0.7
+    action: isolate_host
+    duration_s: 300
+    cooldown_s: 120
+    rollback_below_risk: 0.25
+    requires_approval: true
+
+  - name: high_risk_exfiltration
+    priority: 90
+    min_risk: 0.65
+    max_risk: 1.0
+    predicted_stage: exfiltration
+    min_criticality: 0.0
+    action: isolate_host
+    duration_s: 300
+    cooldown_s: 90
+    rollback_below_risk: 0.25
+    requires_approval: false
+
+  - name: high_risk_lateral_movement
+    priority: 85
+    min_risk: 0.60
+    max_risk: 1.0
+    predicted_stage: lateral_movement
+    min_criticality: 0.0
+    action: isolate_host
+    duration_s: 300
+    cooldown_s: 90
+    rollback_below_risk: 0.25
+    requires_approval: false
+
+  - name: high_risk_workstation
+    priority: 80
+    min_risk: 0.70
+    max_risk: 1.0
+    role: workstation
+    min_criticality: 0.0
+    action: isolate_host
+    duration_s: 300
+    cooldown_s: 90
+    rollback_below_risk: 0.25
+    requires_approval: false
+
+  - name: medium_risk_rate_limit
+    priority: 50
+    min_risk: 0.40
+    max_risk: 1.0
+    min_criticality: 0.0
+    action: rate_limit
+    duration_s: 240
+    cooldown_s: 60
+    rollback_below_risk: 0.20
+    requires_approval: false
+
+  - name: low_risk_watch
+    priority: 10
+    min_risk: 0.20
+    max_risk: 0.40
+    min_criticality: 0.0
+    action: log_watch
+    duration_s: 120
+    cooldown_s: 60
+    rollback_below_risk: 0.15
+    requires_approval: false
