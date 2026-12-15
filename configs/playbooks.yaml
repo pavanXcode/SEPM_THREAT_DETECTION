@@ -29,9 +29,21 @@ playbooks:
     rollback_below_risk: 0.25
     requires_approval: false
 
+  - name: block_lateral_movement
+    priority: 88
+    min_risk: 0.55
+    max_risk: 1.0
+    predicted_stage: lateral_movement
+    min_criticality: 0.0
+    action: block_lateral
+    duration_s: 300
+    cooldown_s: 90
+    rollback_below_risk: 0.25
+    requires_approval: false
+
   - name: high_risk_lateral_movement
     priority: 85
-    min_risk: 0.60
+    min_risk: 0.70
     max_risk: 1.0
     predicted_stage: lateral_movement
     min_criticality: 0.0
@@ -39,6 +51,18 @@ playbooks:
     duration_s: 300
     cooldown_s: 90
     rollback_below_risk: 0.25
+    requires_approval: false
+
+  - name: lock_compromised_account
+    priority: 82
+    min_risk: 0.50
+    max_risk: 1.0
+    predicted_stage: login
+    min_criticality: 0.0
+    action: lock_account
+    duration_s: 300
+    cooldown_s: 90
+    rollback_below_risk: 0.20
     requires_approval: false
 
   - name: high_risk_workstation

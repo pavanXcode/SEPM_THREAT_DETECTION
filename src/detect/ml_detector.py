@@ -23,7 +23,7 @@ from src.features.dataset import assert_no_label_leakage
 from src.simulator.topology import NetworkTopology
 
 
-def _infer_stage_token(features: dict[str, float]) -> str:
+def infer_stage_token(features: dict[str, float]) -> str:
     """Infer coarse behavioral stage token from window features (no labels)."""
     if features.get("distinct_ports", 0.0) >= 12.0:
         return "recon"
@@ -38,6 +38,9 @@ def _infer_stage_token(features: dict[str, float]) -> str:
     if features.get("bytes_in_sum", 0.0) >= 1_200_000.0:
         return "mass_file_access"
     return "recon"
+
+
+_infer_stage_token = infer_stage_token
 
 
 class MLDetector(BaseDetector):

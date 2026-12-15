@@ -20,6 +20,21 @@ def block_ip(state: NetworkState, host_or_ip: str, duration_s: int, now: int) ->
     return state.block_ip(host_or_ip, duration_s=duration_s, now=now)
 
 
+def block_lateral(
+    state: NetworkState,
+    src: str,
+    targets: list[str],
+    duration_s: int,
+    now: int,
+) -> int:
+    """Block simulated lateral-movement pairs from ``src`` to ``targets``."""
+    expires_at = now + duration_s
+    for dst in targets:
+        if dst != src:
+            expires_at = state.block_pair(src, dst, duration_s=duration_s, now=now)
+    return expires_at
+
+
 def lock_account(state: NetworkState, user: str, duration_s: int, now: int) -> int:
     """Lock simulated user account ``user`` until ``now + duration_s``."""
     return state.lock_account(user, duration_s=duration_s, now=now)

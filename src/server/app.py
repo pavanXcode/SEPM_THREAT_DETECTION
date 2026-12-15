@@ -173,6 +173,7 @@ class LiveSimulationManager:
 
         bus.subscribe("flow", builder.on_flow)
         bus.subscribe("auth", builder.on_auth)
+        bus.subscribe("auth", resp.handle_auth)
         bus.subscribe("dns", builder.on_dns)
         bus.subscribe("window", detector.handle_window)
         bus.subscribe("alert", _on_alert)

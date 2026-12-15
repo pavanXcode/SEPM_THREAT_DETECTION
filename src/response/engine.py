@@ -6,7 +6,7 @@ from pathlib import Path
 
 from src.core.bus import EventBus
 from src.core.config import PlaybookRule, PlaybooksConfig, load_validated_config
-from src.core.events import Action, Alert, Window
+from src.core.events import Action, Alert, Auth, Window
 from src.core.state import NetworkState
 from src.response import actions as act_lib
 from src.response.audit import AuditLogger
@@ -37,7 +37,24 @@ class ResponseEngine:
         self._action_seq = 0
         self._host_risk: dict[str, float] = {}
         self._active_rollback_thresholds: dict[str, float] = {}
+        self._host_last_user: dict[str, str] = {}
+        self._host_failed_user: dict[str, str] = {}
         self.actions_history: list[Action] = []
+
+    def handle_auth(self, auth: Auth) -> None:
+        """Track recent/failed user accounts per source host for account-lock playbooks."""
+        self._host_last_user[auth.src] = auth.user
+        if not auth.success:
+            self._host_failed_user[auth.src] = auth.user
+
+    def _resolve_target_user(self, host: str) -> str:
+        if host in self._host_failed_user:
+            return self._host_failed_user[host]
+        if host in self._host_last_user:
+            return self._host_last_user[host]
+        if host.startswith("ws-") and host[3:].isdigit():
+            return f"user-{int(host[3:]):02d}"
+        return host
 
     @classmethod
     def from_yaml(
@@ -137,12 +154,26 @@ class ResponseEngine:
             return action
 
         # Apply action to simulated NetworkState
+        target_label = alert.host
         if pb.action == "rate_limit":
             expires_at = act_lib.rate_limit(self.state, alert.host, pb.duration_s, alert.ts)
         elif pb.action == "isolate_host":
             expires_at = act_lib.isolate_host(self.state, alert.host, pb.duration_s, alert.ts)
         elif pb.action == "block_ip":
             expires_at = act_lib.block_ip(self.state, alert.host, pb.duration_s, alert.ts)
+        elif pb.action == "block_lateral":
+            targets = [
+                h
+                for h in self.topology.internal_hosts()
+                if h != alert.host and h not in self.guardrails._allowlist
+            ]
+            expires_at = act_lib.block_lateral(
+                self.state, alert.host, targets, pb.duration_s, alert.ts
+            )
+        elif pb.action == "lock_account":
+            target_user = self._resolve_target_user(alert.host)
+            expires_at = act_lib.lock_account(self.state, target_user, pb.duration_s, alert.ts)
+            target_label = f"{alert.host}:{target_user}"
         elif pb.action == "throttle_uploads":
             expires_at = act_lib.throttle_uploads(self.state, alert.host, pb.duration_s, alert.ts)
         elif pb.action == "log_watch":
@@ -155,7 +186,7 @@ class ResponseEngine:
         action = Action(
             id=f"act-{self._action_seq:05d}",
             ts=alert.ts,
-            host_or_target=alert.host,
+            host_or_target=target_label,
             action=pb.action,
             reason_alert_id=alert.id,
             expires_at=expires_at,
@@ -188,9 +219,13 @@ class ResponseEngine:
             # Exponential decay when a host produces a window without an immediate high-risk alert
             self._host_risk[window.host] = self._host_risk.get(window.host, 0.0) * 0.65
             thresh = self._active_rollback_thresholds[window.host]
+            has_blocked_pair = any(
+                s == window.host and ts < exp for (s, _), exp in self.state.blocked_pairs.items()
+            )
             if self._host_risk[window.host] < thresh and (
                 self.state.is_isolated(window.host, ts)
                 or self.state.is_rate_limited(window.host, ts)
+                or has_blocked_pair
             ):
                 act_lib.restore(self.state, window.host)
                 del self._active_rollback_thresholds[window.host]

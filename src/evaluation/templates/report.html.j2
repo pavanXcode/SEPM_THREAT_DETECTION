@@ -23,21 +23,28 @@
     <strong>Config Hash:</strong> <code>{{ config_hash }}</code>
   </div>
 
-  <h2>Experiment 1: Window Features vs Per-Flow Baseline (Ablation)</h2>
+  <h2>Experiment 1: Held-Out Detection Models &amp; Ablation ({{ results.n_test_seeds }} Seeds)</h2>
   <table>
-    <tr><th>Model</th><th>F1 (Mean ± 95% CI)</th><th>Precision (Mean ± 95% CI)</th><th>Recall (Mean ± 95% CI)</th></tr>
+    <tr><th>Model</th><th>F1 (Mean ± 95% CI)</th><th>Precision</th><th>Recall</th><th>PR-AUC</th><th>False Alarms / Host-Day</th></tr>
+    {% for model_key, label in [
+      ("window_if", "Window Isolation Forest"),
+      ("flow_if", "Per-Flow Isolation Forest"),
+      ("autoencoder", "PyTorch Autoencoder"),
+      ("xgboost", "XGBoost Classifier"),
+      ("fusion", "Risk Fusion (AE + XGB + LSTM)")
+    ] %}
+    {% if model_key in exp1 %}
+    {% set row = exp1[model_key] %}
     <tr>
-      <td>Window Isolation Forest</td>
-      <td>{{ "%.3f"|format(exp1.window_if.f1.mean) }} ± {{ "%.3f"|format(exp1.window_if.f1.ci95) }}</td>
-      <td>{{ "%.3f"|format(exp1.window_if.precision.mean) }} ± {{ "%.3f"|format(exp1.window_if.precision.ci95) }}</td>
-      <td>{{ "%.3f"|format(exp1.window_if.recall.mean) }} ± {{ "%.3f"|format(exp1.window_if.recall.ci95) }}</td>
+      <td>{{ label }}</td>
+      <td>{{ "%.3f"|format(row.f1.mean) }} ± {{ "%.3f"|format(row.f1.ci95) }}</td>
+      <td>{{ "%.3f"|format(row.precision.mean) }} ± {{ "%.3f"|format(row.precision.ci95) }}</td>
+      <td>{{ "%.3f"|format(row.recall.mean) }} ± {{ "%.3f"|format(row.recall.ci95) }}</td>
+      <td>{{ "%.3f"|format(row.pr_auc.mean) }} ± {{ "%.3f"|format(row.pr_auc.ci95) }}</td>
+      <td>{{ "%.2f"|format(row.false_alarms_per_host_day.mean) }} ± {{ "%.2f"|format(row.false_alarms_per_host_day.ci95) }}</td>
     </tr>
-    <tr>
-      <td>Per-Flow Isolation Forest</td>
-      <td>{{ "%.3f"|format(exp1.flow_if.f1.mean) }} ± {{ "%.3f"|format(exp1.flow_if.f1.ci95) }}</td>
-      <td>{{ "%.3f"|format(exp1.flow_if.precision.mean) }} ± {{ "%.3f"|format(exp1.flow_if.precision.ci95) }}</td>
-      <td>{{ "%.3f"|format(exp1.flow_if.recall.mean) }} ± {{ "%.3f"|format(exp1.flow_if.recall.ci95) }}</td>
-    </tr>
+    {% endif %}
+    {% endfor %}
   </table>
 
   <h2>Experiment 2: No-Response vs Rule-Based vs ML-Driven Response</h2>
@@ -69,20 +76,22 @@
     {% endfor %}
   </table>
 
-  <h2>Experiment 4: Concept Drift &amp; Auto-Retrain Recovery</h2>
+  <h2>Experiment 4: Concept Drift &amp; Auto-Retrain Recovery ({{ exp4.n_seeds }} Held-Out Seeds)</h2>
   <table>
-    <tr><th>Phase</th><th>F1</th><th>Precision</th><th>Recall</th></tr>
+    <tr><th>Phase</th><th>F1 (Mean ± 95% CI)</th><th>Precision</th><th>Recall</th><th>False Alarms / Host-Day</th></tr>
     <tr>
       <td>Before Retrain (Shifted Traffic)</td>
-      <td>{{ "%.3f"|format(exp4.before_retrain.f1) }}</td>
-      <td>{{ "%.3f"|format(exp4.before_retrain.precision) }}</td>
-      <td>{{ "%.3f"|format(exp4.before_retrain.recall) }}</td>
+      <td>{{ "%.3f"|format(exp4.before_retrain.f1.mean) }} ± {{ "%.3f"|format(exp4.before_retrain.f1.ci95) }}</td>
+      <td>{{ "%.3f"|format(exp4.before_retrain.precision.mean) }} ± {{ "%.3f"|format(exp4.before_retrain.precision.ci95) }}</td>
+      <td>{{ "%.3f"|format(exp4.before_retrain.recall.mean) }} ± {{ "%.3f"|format(exp4.before_retrain.recall.ci95) }}</td>
+      <td>{{ "%.2f"|format(exp4.before_retrain.false_alarms_per_host_day.mean) }} ± {{ "%.2f"|format(exp4.before_retrain.false_alarms_per_host_day.ci95) }}</td>
     </tr>
     <tr>
-      <td>After Retrain</td>
-      <td>{{ "%.3f"|format(exp4.after_retrain.f1) }}</td>
-      <td>{{ "%.3f"|format(exp4.after_retrain.precision) }}</td>
-      <td>{{ "%.3f"|format(exp4.after_retrain.recall) }}</td>
+      <td>After Retrain (Disjoint Adaptation)</td>
+      <td>{{ "%.3f"|format(exp4.after_retrain.f1.mean) }} ± {{ "%.3f"|format(exp4.after_retrain.f1.ci95) }}</td>
+      <td>{{ "%.3f"|format(exp4.after_retrain.precision.mean) }} ± {{ "%.3f"|format(exp4.after_retrain.precision.ci95) }}</td>
+      <td>{{ "%.3f"|format(exp4.after_retrain.recall.mean) }} ± {{ "%.3f"|format(exp4.after_retrain.recall.ci95) }}</td>
+      <td>{{ "%.2f"|format(exp4.after_retrain.false_alarms_per_host_day.mean) }} ± {{ "%.2f"|format(exp4.after_retrain.false_alarms_per_host_day.ci95) }}</td>
     </tr>
   </table>
 

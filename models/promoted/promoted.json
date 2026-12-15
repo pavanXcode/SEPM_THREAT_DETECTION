@@ -1,0 +1,82 @@
+{
+  "promoted": true,
+  "feature_cols": [
+    "flow_count",
+    "distinct_dsts",
+    "distinct_ports",
+    "new_dsts",
+    "bytes_out_sum",
+    "bytes_in_sum",
+    "out_in_ratio",
+    "bytes_out_max",
+    "upload_rate_trend",
+    "iat_mean",
+    "iat_var",
+    "periodicity_score",
+    "failed_logins",
+    "success_logins",
+    "auth_fail_ratio",
+    "success_after_failures",
+    "new_admin_login",
+    "hour_of_day",
+    "role_code",
+    "baseline_deviation",
+    "out_degree",
+    "new_edges",
+    "cross_zone_edges"
+  ],
+  "fusion_weights": {
+    "w1": 0.2,
+    "w2": 0.5,
+    "w3": 0.3
+  },
+  "sample_shap": [
+    "1 flows in 1 minute",
+    "0.00 beacon periodicity in 1 minute",
+    "300 inter-arrival mean in 1 minute"
+  ],
+  "metrics": {
+    "window_if": {
+      "precision": 0.30714285714285716,
+      "recall": 0.7633136094674556,
+      "f1": 0.4380305602716469,
+      "pr_auc": 0.6439843407090342,
+      "fpr": 0.040439132851584216
+    },
+    "flow_if": {
+      "precision": 0.5471284524331433,
+      "recall": 0.28344310697251873,
+      "f1": 0.3734290843806104,
+      "pr_auc": 0.517094319048266,
+      "fpr": 0.0408300395256917
+    },
+    "autoencoder": {
+      "precision": 0.3875968992248062,
+      "recall": 0.8875739644970414,
+      "f1": 0.539568345323741,
+      "pr_auc": 0.5845495864427922,
+      "fpr": 0.03293496386881601
+    },
+    "xgboost": {
+      "precision": 0.9421965317919075,
+      "recall": 0.9644970414201184,
+      "f1": 0.9532163742690059,
+      "pr_auc": 0.9841426560736053,
+      "fpr": 0.0013896609227348527
+    },
+    "markov": {
+      "top1_acc": 0.631578947368421,
+      "top2_acc": 0.8596491228070176
+    },
+    "lstm": {
+      "top1_acc": 0.7368421052631579,
+      "top2_acc": 0.9649122807017544
+    },
+    "stage_recalls": {
+      "xgb_recall_brute_force": 1.0,
+      "win_if_recall_brute_force": 1.0,
+      "xgb_recall_exfiltration": 1.0,
+      "win_if_recall_exfiltration": 1.0
+    }
+  }
+}

@@ -10,7 +10,14 @@ from src.core.state import NetworkState
 from src.simulator.topology import NetworkTopology
 
 DISRUPTIVE_ACTIONS: frozenset[str] = frozenset(
-    {"isolate_host", "block_ip", "rate_limit", "throttle_uploads", "lock_account"}
+    {
+        "isolate_host",
+        "block_ip",
+        "block_lateral",
+        "rate_limit",
+        "throttle_uploads",
+        "lock_account",
+    }
 )
 
 

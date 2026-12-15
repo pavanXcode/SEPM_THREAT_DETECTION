@@ -8,12 +8,28 @@ import numpy as np
 from sklearn.metrics import average_precision_score, f1_score, precision_score, recall_score
 
 
+def false_alarms_per_host_day(
+    y_true: np.ndarray,
+    y_pred: np.ndarray,
+    n_hosts: int,
+    duration_s: int,
+) -> float:
+    """Compute false alarms per host-day: FP / (n_hosts * duration_s / 86400)."""
+    yt = np.asarray(y_true, dtype=int)
+    yp = np.asarray(y_pred, dtype=int)
+    fp = int(np.sum((yt == 0) & (yp == 1)))
+    host_days = max(1e-9, float(n_hosts) * (float(duration_s) / 86400.0))
+    return float(fp / host_days)
+
+
 def compute_detection_metrics(
     y_true: np.ndarray,
     y_pred: np.ndarray,
     y_score: np.ndarray | None = None,
+    n_hosts: int | None = None,
+    duration_s: int | None = None,
 ) -> dict[str, float]:
-    """Compute precision, recall, F1, PR-AUC, and false-positive rate."""
+    """Compute precision, recall, F1, PR-AUC, FPR, and optional false alarms/host-day."""
     yt = np.asarray(y_true, dtype=int)
     yp = np.asarray(y_pred, dtype=int)
     prec = float(precision_score(yt, yp, zero_division=0))
@@ -27,13 +43,18 @@ def compute_detection_metrics(
         if (y_score is not None and np.sum(yt) > 0)
         else prec * rec
     )
-    return {
+    out = {
         "precision": prec,
         "recall": rec,
         "f1": f1,
         "pr_auc": pr_auc,
         "fpr": fpr,
     }
+    if n_hosts is not None and duration_s is not None:
+        out["false_alarms_per_host_day"] = false_alarms_per_host_day(
+            yt, yp, n_hosts=n_hosts, duration_s=duration_s
+        )
+    return out
 
 
 def compute_stage_accuracy(

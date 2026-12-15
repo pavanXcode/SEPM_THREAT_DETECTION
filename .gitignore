@@ -9,7 +9,8 @@ data/
 mlruns/
 mlartifacts/
 mlflow.db*
-models/
+models/*
+!models/promoted/
 *.egg-info/
 dist/
 build/

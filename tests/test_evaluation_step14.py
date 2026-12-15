@@ -31,3 +31,13 @@ def test_five_experiments_and_html_report(tmp_path: Path) -> None:
     ):
         assert heading in html
     assert "data:image/png;base64," in html
+
+    exp1 = results["experiment_1_ablation"]
+    for key in ("window_if", "flow_if", "autoencoder", "xgboost", "fusion"):
+        assert key in exp1
+        assert "false_alarms_per_host_day" in exp1[key]
+
+    exp4 = results["experiment_4_drift"]
+    assert exp4["n_seeds"] == 3
+    assert "false_alarms_per_host_day" in exp4["before_retrain"]
+    assert "f1" in exp4["after_retrain"] and "ci95" in exp4["after_retrain"]["f1"]

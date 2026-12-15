@@ -23,6 +23,7 @@ from src.detect.anomaly import (
 from src.detect.classifier import XGBAttackClassifier
 from src.detect.explain import ShapExplainer
 from src.detect.fusion import fit_fusion_weights
+from src.detect.ml_detector import infer_stage_token
 from src.detect.predictor import LSTMStagePredictor, MarkovStagePredictor, build_stage_sequences
 from src.evaluation.metrics import compute_detection_metrics, compute_stage_accuracy
 from src.features.dataset import assert_no_label_leakage, build_labeled_dataset
@@ -85,7 +86,11 @@ def generate_seed_runs(
 
 
 def _load_window_split(run_dirs: list[Path]) -> pd.DataFrame:
-    frames = [pd.read_parquet(d / "windows.parquet") for d in run_dirs]
+    frames: list[pd.DataFrame] = []
+    for idx, d in enumerate(run_dirs):
+        wdf = pd.read_parquet(d / "windows.parquet")
+        wdf["__run_id"] = idx
+        frames.append(wdf)
     return pd.concat(frames, ignore_index=True)
 
 
@@ -106,14 +111,41 @@ def _load_flow_split(run_dirs: list[Path]) -> pd.DataFrame:
     return pd.concat(frames, ignore_index=True)
 
 
-def _extract_stage_lists(df: pd.DataFrame) -> list[list[str]]:
+def _extract_inferred_stage_lists(df: pd.DataFrame) -> list[list[str]]:
+    """Build per-host stage token sequences using the live feature-based tokeniser."""
     lists: list[list[str]] = []
     attack_df = df[df["is_attack"] == 1].sort_values("t_start")
-    for _, grp in attack_df.groupby("host", sort=False):
-        seq = [str(s) for s in grp["stage"].tolist() if str(s) != "benign"]
+    group_cols = ["__run_id", "host"] if "__run_id" in attack_df.columns else ["host"]
+    for _, grp in attack_df.groupby(group_cols, sort=False):
+        seq = [infer_stage_token(row) for row in grp.to_dict(orient="records")]
         if seq:
             lists.append(seq)
     return lists
+
+
+def compute_inferred_next_stage_probs(
+    df: pd.DataFrame,
+    lstm: LSTMStagePredictor,
+) -> np.ndarray:
+    """Replay windows in time order per host to get LSTM next-stage risk, matching live."""
+    n = len(df)
+    out = np.zeros(n, dtype=np.float64)
+    host_seqs: dict[tuple[Any, str], list[str]] = {}
+    has_run_id = "__run_id" in df.columns
+    ordered_indices = np.argsort(df["t_start"].to_numpy(dtype=np.int64), kind="mergesort")
+    records = df.to_dict(orient="records")
+    for pos in ordered_indices:
+        row = records[int(pos)]
+        key = (row["__run_id"] if has_run_id else 0, str(row["host"]))
+        seq = host_seqs.setdefault(key, [])
+        tok = infer_stage_token(row)
+        if not seq or seq[-1] != tok:
+            seq.append(tok)
+            if len(seq) > 6:
+                del seq[0]
+        probs = lstm.predict_proba(seq)
+        out[int(pos)] = max((v for k, v in probs.items() if k != "none"), default=0.0)
+    return out
 
 
 def run_training_pipeline(
@@ -209,9 +241,9 @@ def run_training_pipeline(
                 np.mean(win_if.predict(x_te)[mask] == 1)
             )
 
-    # 4. Stage Predictors: Markov vs LSTM
-    tr_in, tr_tg = build_stage_sequences(_extract_stage_lists(df_tr))
-    te_in, te_tg = build_stage_sequences(_extract_stage_lists(df_te))
+    # 4. Stage Predictors: Markov vs LSTM (using live inferred stage tokens)
+    tr_in, tr_tg = build_stage_sequences(_extract_inferred_stage_lists(df_tr))
+    te_in, te_tg = build_stage_sequences(_extract_inferred_stage_lists(df_te))
 
     markov = MarkovStagePredictor().fit(tr_in, tr_tg)
     markov_probs = [markov.predict_proba(s) for s in te_in]
@@ -221,17 +253,11 @@ def run_training_pipeline(
     lstm_probs = [lstm.predict_proba(s) for s in te_in]
     lstm_acc = compute_stage_accuracy(te_tg, lstm_probs)
 
-    # 5. Fusion weights fit on validation
+    # 5. Fusion weights fit on validation using live inferred stage tokens
     va_ae_scores = ae.score(x_va)
     va_probs = clf.predict_proba_dict(x_va)
     va_attack_prob = np.array([1.0 - p.get("benign", 1.0) for p in va_probs], dtype=np.float64)
-    va_next_prob = np.array(
-        [
-            max((v for k, v in lstm.predict_proba([str(st)]).items() if k != "none"), default=0.0)
-            for st in df_va["stage"].tolist()
-        ],
-        dtype=np.float64,
-    )
+    va_next_prob = compute_inferred_next_stage_probs(df_va, lstm)
     va_crit = np.array(
         [topo.get_criticality(str(h)) for h in df_va["host"].tolist()],
         dtype=np.float64,

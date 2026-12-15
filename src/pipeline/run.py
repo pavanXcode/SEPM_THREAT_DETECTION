@@ -33,6 +33,7 @@ def run_idempotent_pipeline(
     duration_s: int = 900,
     config_dir: Path = Path("configs"),
     runs_root: Path = Path("data/pipeline_runs"),
+    response_on: bool = True,
 ) -> dict[str, Any]:
     """Run simulate -> features -> train/load -> replay -> report, skipping cached stages."""
     campaigns = campaigns or ["credential_theft"]
@@ -93,11 +94,12 @@ def run_idempotent_pipeline(
     builder = StreamingWindowBuilder(topology=topo, bus=bus, emit_interval_s=60)
     detector = build_detector(detector_name, config_dir, topo, bus=bus)
     resp = ResponseEngine.from_yaml(
-        config_dir / "playbooks.yaml", topology=topo, state=state, bus=bus, enabled=True
+        config_dir / "playbooks.yaml", topology=topo, state=state, bus=bus, enabled=response_on
     )
     alerts: list[Alert] = []
     bus.subscribe("flow", builder.on_flow)
     bus.subscribe("auth", builder.on_auth)
+    bus.subscribe("auth", resp.handle_auth)
     bus.subscribe("dns", builder.on_dns)
     bus.subscribe("window", detector.handle_window)
     bus.subscribe("alert", alerts.append)
@@ -137,7 +139,17 @@ def run_idempotent_pipeline(
 
 
 def run_ci_smoke(config_dir: Path = Path("configs")) -> dict[str, Any]:
-    """CI smoke check: 1-hour simulation, 1 campaign, assert detection & containment."""
+    """CI smoke check: 1-hour simulation, 1 campaign, assert detection & exfiltration reduction."""
+    baseline = run_idempotent_pipeline(
+        seed=7,
+        difficulty="medium",
+        campaigns=["credential_theft"],
+        detector_name="rules",
+        duration_s=3600,
+        config_dir=config_dir,
+        runs_root=Path("data/ci_smoke"),
+        response_on=False,
+    )
     res = run_idempotent_pipeline(
         seed=7,
         difficulty="medium",
@@ -146,11 +158,24 @@ def run_ci_smoke(config_dir: Path = Path("configs")) -> dict[str, Any]:
         duration_s=3600,
         config_dir=config_dir,
         runs_root=Path("data/ci_smoke"),
+        response_on=True,
     )
     if res["alerts_count"] < 1:
         raise AssertionError("CI smoke failed: zero alerts detected")
     if res["actions_count"] < 1:
         raise AssertionError("CI smoke failed: zero containment actions triggered")
+    base_exfil = float(baseline["exfiltrated_bytes"])
+    resp_exfil = float(res["exfiltrated_bytes"])
+    if base_exfil <= 0.0:
+        raise AssertionError("CI smoke failed: baseline produced zero exfiltration")
+    reduction_pct = (base_exfil - resp_exfil) / base_exfil * 100.0
+    if reduction_pct < 50.0:
+        raise AssertionError(
+            f"CI smoke failed: exfiltration reduction {reduction_pct:.1f}% < 50% "
+            f"(baseline={base_exfil}, response={resp_exfil})"
+        )
+    res["baseline_exfiltrated_bytes"] = baseline["exfiltrated_bytes"]
+    res["exfiltration_reduction_pct"] = round(reduction_pct, 2)
     return res
 
 

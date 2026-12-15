@@ -110,3 +110,52 @@ def test_guardrails_prevent_outage_and_protect_allowlist() -> None:
     assert state.isolated_count(140) <= max_isolated
     assert state.is_isolated("auth-01", 140) is False
     assert state.is_blocked("ws-01", "auth-01", 140) is False
+
+
+def test_lateral_blocking_and_account_lock_playbooks() -> None:
+    from src.core.events import Auth
+
+    topo = NetworkTopology.from_yaml(Path("configs/topology.yaml"))
+    state = NetworkState(now=0)
+    resp = ResponseEngine.from_yaml(
+        Path("configs/playbooks.yaml"),
+        topology=topo,
+        state=state,
+        enabled=True,
+    )
+
+    resp.handle_auth(Auth(ts=50, user="user-17", src="ws-05", dst="auth-01", success=False))
+    lock_act = resp.handle_alert(
+        Alert(
+            id="al-lock",
+            ts=60,
+            host="ws-05",
+            risk=0.60,
+            attack_type="credential_theft",
+            anomaly=0.6,
+            next_stage_probs={"login": 0.75},
+            top_features=["failed_logins"],
+        )
+    )
+    assert lock_act is not None
+    assert lock_act.action == "lock_account"
+    assert lock_act.result == "applied"
+    assert state.is_locked("user-17", 100) is True
+
+    lat_act = resp.handle_alert(
+        Alert(
+            id="al-lat",
+            ts=70,
+            host="ws-06",
+            risk=0.60,
+            attack_type="credential_theft",
+            anomaly=0.6,
+            next_stage_probs={"lateral_movement": 0.75},
+            top_features=["new_admin_login"],
+        )
+    )
+    assert lat_act is not None
+    assert lat_act.action == "block_lateral"
+    assert lat_act.result == "applied"
+    assert state.is_blocked("ws-06", "file-01", 100) is True
+    assert state.is_blocked("ws-06", "auth-01", 100) is False
